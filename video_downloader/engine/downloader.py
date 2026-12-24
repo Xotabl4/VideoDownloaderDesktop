@@ -1,4 +1,4 @@
-"""Движок загрузки: слоты, очередь, отмена, плейлисты, публикация, история. Порт `DownloadManager.kt`."""
+﻿"""Движок загрузки: слоты, очередь, отмена, плейлисты, публикация, история. Порт `DownloadManager.kt`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..core import download_errors, i18n, ph_cookies, vk_channel
+from ..core import download_errors, i18n, ph_cookies, rutube_quality, vk_channel
 from ..core.playlist_progress import PlaylistItemProgress, PlaylistOutput, PlaylistProgress
 from ..core.playlist_resolver import ENTRY_TEMPLATE, parse_lines
 from . import tools
@@ -124,15 +124,14 @@ def parse_eta_seconds(line: str) -> int | None:
 
 def build_args(
     url: str,
-    format_id: str,
+    format_selector: str,
     output_template: str,
     merge_format: str | None,
     ffmpeg_dir: Path | None = None,
     ph_cookies_path: Path | None = None,
     is_playlist: bool = False,
 ) -> list[str]:
-    fmt = f"{format_id}/bv*+ba/b" if is_playlist else format_id
-    args = [str(tools.ytdlp_path()), "-f", fmt, "-o", output_template]
+    args = [str(tools.ytdlp_path()), "-f", format_selector, "-o", output_template]
     if ffmpeg_dir:
         args += ["--ffmpeg-location", str(ffmpeg_dir)]
     if merge_format and merge_format != NO_CONVERSION:
@@ -279,8 +278,26 @@ class DownloadManager:
             self.storage.clear_temp(task_id)
         ffmpeg_dir = tools.bin_dir() if tools.check_ffmpeg() else None
         ph_path = ph_cookies.cookies_file() if ph_cookies.is_pornhub(session.url) else None
+
+        effective_url = session.url
+        format_selector = f"{session.format_id}/bv*+ba/b" if session.is_playlist else session.format_id
+        output_template = str(temp_dir / "%(title)s.%(ext)s")
+
+        # RuTube 4K: ru:<ширина> — берём свежую подписанную ссылку на вариант.
+        if session.format_id.startswith("ru:"):
+            width = session.format_id[3:]
+            stream = None
+            if width.isdigit() and rutube_quality.matches(session.url):
+                stream = rutube_quality.stream_url(session.url, int(width))
+            if stream:
+                effective_url = stream
+                format_selector = "best"
+                output_template = str(temp_dir / f"{self.storage.sanitize(session.title or 'RuTube')}.%(ext)s")
+            else:
+                format_selector = "bv*+ba/b"
+
         args = build_args(
-            session.url, session.format_id, str(temp_dir / "%(title)s.%(ext)s"),
+            effective_url, format_selector, output_template,
             session.merge_format, ffmpeg_dir, ph_path, is_playlist=session.is_playlist,
         )
 
