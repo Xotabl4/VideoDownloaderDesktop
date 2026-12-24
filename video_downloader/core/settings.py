@@ -1,4 +1,4 @@
-"""Настройки приложения: тема, язык, автообновление, число загрузок, папка. Порт `SettingsStore.kt`."""
+﻿"""РќР°СЃС‚СЂРѕР№РєРё РїСЂРёР»РѕР¶РµРЅРёСЏ: С‚РµРјР°, СЏР·С‹Рє, Р°РІС‚РѕРѕР±РЅРѕРІР»РµРЅРёРµ, С‡РёСЃР»Рѕ Р·Р°РіСЂСѓР·РѕРє, РїР°РїРєР°. РџРѕСЂС‚ `SettingsStore.kt`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from dataclasses import asdict, dataclass, fields
 
 from . import paths
 
-PARALLEL_DOWNLOAD_OPTIONS = (2, 5, 10)
+PARALLEL_MIN = 1
+PARALLEL_MAX = 20
 
 THEMES = ("indigo", "oled", "midnight", "graphite", "cosmos", "paper")
 LANGUAGES = ("ru", "en")
@@ -20,11 +21,11 @@ class Settings:
     theme: str = "indigo"
     language: str = "ru"
     parallel_downloads: int = 2
-    destination: str = ""  # пустая строка = папка загрузок по умолчанию
+    destination: str = ""  # РїСѓСЃС‚Р°СЏ СЃС‚СЂРѕРєР° = РїР°РїРєР° Р·Р°РіСЂСѓР·РѕРє РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ
 
 
 class SettingsStore:
-    """Настройки, хранящиеся в JSON-файле (аналог SharedPreferences)."""
+    """РќР°СЃС‚СЂРѕР№РєРё, С…СЂР°РЅСЏС‰РёРµСЃСЏ РІ JSON-С„Р°Р№Р»Рµ (Р°РЅР°Р»РѕРі SharedPreferences)."""
 
     def __init__(self, path: str | None = None):
         self.path = path or str(paths.config_file())
@@ -55,10 +56,10 @@ class SettingsStore:
             self._settings.theme = "indigo"
         if self._settings.language not in LANGUAGES:
             self._settings.language = "ru"
-        if self._settings.parallel_downloads not in PARALLEL_DOWNLOAD_OPTIONS:
-            self._settings.parallel_downloads = PARALLEL_DOWNLOAD_OPTIONS[0]
+        if not (PARALLEL_MIN <= self._settings.parallel_downloads <= PARALLEL_MAX):
+            self._settings.parallel_downloads = 2
 
-    # -- доступ к значениям ------------------------------------------------
+    # -- РґРѕСЃС‚СѓРї Рє Р·РЅР°С‡РµРЅРёСЏРј ------------------------------------------------
     @property
     def auto_update_ytdlp(self) -> bool:
         return self._settings.auto_update_ytdlp
@@ -79,7 +80,7 @@ class SettingsStore:
     def destination(self) -> str:
         return self._settings.destination
 
-    # -- изменение (сохраняет сразу) --------------------------------------
+    # -- РёР·РјРµРЅРµРЅРёРµ (СЃРѕС…СЂР°РЅСЏРµС‚ СЃСЂР°Р·Сѓ) --------------------------------------
     def set_auto_update_ytdlp(self, value: bool) -> None:
         self._settings.auto_update_ytdlp = value
         self.save()

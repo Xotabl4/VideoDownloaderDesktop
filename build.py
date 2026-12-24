@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,8 @@ def main() -> int:
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean",
         "--onefile", "--windowed", "--name", "VideoDownloader",
+        "--icon", str(ROOT / "icon.ico"),
+        "--add-data", f"{ROOT / 'icon.png'}{os.pathsep}.",
         "--paths", str(ROOT),
         str(ROOT / "run.py"),
     ]

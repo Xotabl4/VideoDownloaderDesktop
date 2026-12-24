@@ -1,7 +1,8 @@
-"""Запуск нативных yt-dlp/ffmpeg и проверка версий. Порт `YtDlp.kt` + `FfmpegRuntime` (десктопный аналог)."""
+﻿"""Р—Р°РїСѓСЃРє РЅР°С‚РёРІРЅС‹С… yt-dlp/ffmpeg Рё РїСЂРѕРІРµСЂРєР° РІРµСЂСЃРёР№. РџРѕСЂС‚ `YtDlp.kt` + `FfmpegRuntime` (РґРµСЃРєС‚РѕРїРЅС‹Р№ Р°РЅР°Р»РѕРі)."""
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -46,7 +47,7 @@ def ensure_bin_dir() -> Path:
 
 
 def _first_line(exe: Path, *args: str) -> str | None:
-    """Запускает exe и возвращает первую строку stdout (без ошибок — None)."""
+    """Р—Р°РїСѓСЃРєР°РµС‚ exe Рё РІРѕР·РІСЂР°С‰Р°РµС‚ РїРµСЂРІСѓСЋ СЃС‚СЂРѕРєСѓ stdout (Р±РµР· РѕС€РёР±РѕРє вЂ” None)."""
     try:
         out = subprocess.run(
             [str(exe), *args],
@@ -87,7 +88,7 @@ def check_ffmpeg() -> bool:
 
 
 def wanted_impersonate(url: str) -> bool:
-    """Нужна ли браузерная имперсонация для этой ссылки. Порт `CurlImpersonate.wantedFor`."""
+    """РќСѓР¶РЅР° Р»Рё Р±СЂР°СѓР·РµСЂРЅР°СЏ РёРјРїРµСЂСЃРѕРЅР°С†РёСЏ РґР»СЏ СЌС‚РѕР№ СЃСЃС‹Р»РєРё. РџРѕСЂС‚ `CurlImpersonate.wantedFor`."""
     host = (urlparse(url.strip()).hostname or "").lower()
     return (
         host.endswith("youtube.com")
@@ -98,7 +99,7 @@ def wanted_impersonate(url: str) -> bool:
 
 
 def compare_versions(left: str, right: str) -> int:
-    """Сравнение версий «9.0.2» / «2026.10.26»: >0 если left новее."""
+    """РЎСЂР°РІРЅРµРЅРёРµ РІРµСЂСЃРёР№ В«9.0.2В» / В«2026.10.26В»: >0 РµСЃР»Рё left РЅРѕРІРµРµ."""
     a = [int(x) for x in re.split(r"[.\-+]", left) if x.isdigit()]
     b = [int(x) for x in re.split(r"[.\-+]", right) if x.isdigit()]
     for i in range(max(len(a), len(b))):
@@ -109,7 +110,7 @@ def compare_versions(left: str, right: str) -> int:
 
 
 class ToolMissing(Exception):
-    """yt-dlp (или ffmpeg) не установлен."""
+    """yt-dlp (РёР»Рё ffmpeg) РЅРµ СѓСЃС‚Р°РЅРѕРІР»РµРЅ."""
 
 
 @dataclass
@@ -120,7 +121,7 @@ class ProcResult:
 
 
 def run_ytdlp(args: list[str], timeout: int = 180) -> ProcResult:
-    """Запускает yt-dlp и возвращает код/вывод. Бросает ToolMissing, если бинаря нет."""
+    """Р—Р°РїСѓСЃРєР°РµС‚ yt-dlp Рё РІРѕР·РІСЂР°С‰Р°РµС‚ РєРѕРґ/РІС‹РІРѕРґ. Р‘СЂРѕСЃР°РµС‚ ToolMissing, РµСЃР»Рё Р±РёРЅР°СЂСЏ РЅРµС‚."""
     exe = ytdlp_path()
     if not exe.exists():
         raise ToolMissing("yt-dlp")
@@ -131,6 +132,14 @@ def run_ytdlp(args: list[str], timeout: int = 180) -> ProcResult:
         timeout=timeout,
         encoding="utf-8",
         errors="replace",
-        creationflags=0x08000000 if _WINDOWS else 0,  # CREATE_NO_WINDOW
+        env=ytdlp_env(),
+        creationflags=0x08000000 if _WINDOWS else 0,
     )
     return ProcResult(proc.returncode, proc.stdout, proc.stderr)
+
+def ytdlp_env() -> dict:
+    """Окружение для yt-dlp: принудительно UTF-8 (иначе русские названия битые)."""
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env

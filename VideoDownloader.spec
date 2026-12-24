@@ -5,7 +5,7 @@ a = Analysis(
     ['C:/Users/Xotabl4/Desktop/VideoDownloaderDesktop/run.py'],
     pathex=['C:/Users/Xotabl4/Desktop/VideoDownloaderDesktop'],
     binaries=[],
-    datas=[],
+    datas=[('C:/Users/Xotabl4/Desktop/VideoDownloaderDesktop/icon.png', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -35,4 +35,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=['C:/Users/Xotabl4/Desktop/VideoDownloaderDesktop/icon.ico'],
 )

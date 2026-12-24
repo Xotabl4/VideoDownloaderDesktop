@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSlider,
     QVBoxLayout,
     QWidget,
 )
@@ -25,7 +26,8 @@ from ..core import i18n, paths, themes
 from ..engine import app_update, tools, updater
 from . import theme as theme_mod
 
-_PARALLEL_OPTIONS = (2, 5, 10)
+_PARALLEL_MIN = 1
+_PARALLEL_MAX = 20
 
 _INSTALL_TOOLS = {"ru": "Установить / обновить yt-dlp и ffmpeg", "en": "Install / update yt-dlp and ffmpeg"}
 _INSTALLING = {"ru": "Установка инструментов…", "en": "Installing tools…"}
@@ -119,12 +121,13 @@ class SettingsScreen(QWidget):
         lay.setSpacing(6)
         self.parallel_label = QLabel(self._t("settings_parallel_value", self.store.parallel_downloads))
         lay.addWidget(self.parallel_label)
-        self.parallel_combo = QComboBox()
-        for opt in _PARALLEL_OPTIONS:
-            self.parallel_combo.addItem(str(opt), opt)
-        self.parallel_combo.setCurrentIndex(_PARALLEL_OPTIONS.index(self.store.parallel_downloads))
-        self.parallel_combo.currentIndexChanged.connect(self._on_parallel)
-        lay.addWidget(self.parallel_combo)
+        self.parallel_slider = QSlider(Qt.Horizontal)
+        self.parallel_slider.setRange(_PARALLEL_MIN, _PARALLEL_MAX)
+        self.parallel_slider.setSingleStep(1)
+        self.parallel_slider.setPageStep(1)
+        self.parallel_slider.setValue(self.store.parallel_downloads)
+        self.parallel_slider.valueChanged.connect(self._on_parallel)
+        lay.addWidget(self.parallel_slider)
         self.parallel_hint = QLabel(self._t("settings_parallel_hint"))
         self.parallel_hint.setObjectName("muted")
         self.parallel_hint.setWordWrap(True)
@@ -252,11 +255,9 @@ class SettingsScreen(QWidget):
         self.storage.destination = ""
         self._update_dest_label()
 
-    def _on_parallel(self, index):
-        opt = self.parallel_combo.itemData(index)
-        if opt:
-            self.store.set_parallel_downloads(opt)
-            self.parallel_label.setText(self._t("settings_parallel_value", opt))
+    def _on_parallel(self, value):
+        self.store.set_parallel_downloads(value)
+        self.parallel_label.setText(self._t("settings_parallel_value", value))
 
     def _on_theme_key(self, key):
         if key:

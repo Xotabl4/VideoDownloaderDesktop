@@ -321,6 +321,7 @@ class DownloadManager:
             process = subprocess.Popen(
                 args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, bufsize=1, encoding="utf-8", errors="replace",
+                env=tools.ytdlp_env(),
                 creationflags=0x08000000 if _WINDOWS else 0,
             )
         except Exception as e:
@@ -394,7 +395,9 @@ class DownloadManager:
         child_states: dict[int, object] = {}
         lock = threading.Lock()
 
-        def run_child(index: int, entry) -> None:
+        # Регистрируем детей заранее, чтобы cancel() видел их всех.
+        child_sessions: list[Session] = []
+        for index, entry in enumerate(entries):
             child = Session(
                 id=f"{task_id}#{index}", url=entry.url, format_id=session.format_id,
                 merge_format=session.merge_format, title=entry.title,
@@ -403,13 +406,15 @@ class DownloadManager:
                 playlist_count=0, playlist_folder=session.folder, hidden=True, parent_id=task_id,
             )
             self._register(child)
-            with lock:
-                session.children.append(child.id)
+            session.children.append(child.id)
+            child_sessions.append(child)
+
+        def run_child(index: int, child: Session) -> None:
             self._run_sequential(child)
             with lock:
                 child_states[index] = self._states.get(child.id)
 
-        threads = [threading.Thread(target=run_child, args=(i, e), daemon=True) for i, e in enumerate(entries)]
+        threads = [threading.Thread(target=run_child, args=(i, c), daemon=True) for i, c in enumerate(child_sessions)]
         for t in threads:
             t.start()
         while any(t.is_alive() for t in threads):
@@ -430,7 +435,10 @@ class DownloadManager:
             elif isinstance(st, FailedState) and not last_error:
                 last_error = st.message
 
-        if saved == 0:
+        if session.cancel_requested:
+            self.tasks.cancel(task_id)
+            self._notify(task_id, CanceledState())
+        elif saved == 0:
             self._finish_failed(session, last_error or "yt-dlp не сохранил файл")
         else:
             self.tasks.complete(task_id)
