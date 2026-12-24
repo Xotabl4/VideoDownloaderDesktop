@@ -41,5 +41,5 @@ if [ ! -x "$TOOL" ]; then
   wget -O "$TOOL" "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
   chmod +x "$TOOL"
 fi
-ARCH=x86_64 "$TOOL" "$APPDIR" "$ROOT/dist/$APP-x86_64.AppImage"
+APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$TOOL" "$APPDIR" "$ROOT/dist/$APP-x86_64.AppImage"
 echo "AppImage: $ROOT/dist/$APP-x86_64.AppImage"
