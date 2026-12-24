@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 @dataclass
 class RawFormat:
-    """Формат из `yt-dlp -J` до обработки. Поля совпадают с ключами JSON."""
+    """Формат из `yt-dlp -J` (поля = ключи JSON)."""
 
     format_id: str | None = None
     ext: str | None = None
@@ -48,7 +48,7 @@ class FormatItem:
 
 @dataclass
 class Formats:
-    """Результат разбора: категории форматов и данные для карточки в библиотеке."""
+    """Результат разбора: категории + данные карточки."""
 
     title: str
     video_audio: list[FormatItem] = field(default_factory=list)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -105,3 +106,31 @@ def compare_versions(left: str, right: str) -> int:
         if diff != 0:
             return diff
     return 0
+
+
+class ToolMissing(Exception):
+    """yt-dlp (или ffmpeg) не установлен."""
+
+
+@dataclass
+class ProcResult:
+    returncode: int
+    out: str
+    err: str
+
+
+def run_ytdlp(args: list[str], timeout: int = 180) -> ProcResult:
+    """Запускает yt-dlp и возвращает код/вывод. Бросает ToolMissing, если бинаря нет."""
+    exe = ytdlp_path()
+    if not exe.exists():
+        raise ToolMissing("yt-dlp")
+    proc = subprocess.run(
+        [str(exe), *args],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=0x08000000 if _WINDOWS else 0,  # CREATE_NO_WINDOW
+    )
+    return ProcResult(proc.returncode, proc.stdout, proc.stderr)

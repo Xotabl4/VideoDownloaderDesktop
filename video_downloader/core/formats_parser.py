@@ -1,5 +1,4 @@
-"""Разбор форматов: категории по кодекам, склейка видео с лучшей аудиодорожкой,
-сортировка и подписи размеров. Порт `FormatsParser.kt`."""
+"""Разбор форматов: категории, склейка, сортировка. Порт `FormatsParser.kt`."""
 
 from __future__ import annotations
 
@@ -137,7 +136,7 @@ def build(
     audio_only.sort(key=_audio_sort_key, reverse=True)
     video_audio.sort(key=_video_sort_key, reverse=True)
 
-    # Каждый видеоформат дополняется подходящей аудиодорожкой.
+    # Склейка видео с лучшей аудиодорожкой.
     combined_video: list[FormatItem] = []
     for item in video_only:
         best_audio = None
@@ -193,12 +192,12 @@ def build(
 
 
 def _video_sort_key(item: FormatItem) -> tuple[int, int, float]:
-    # Десктоп: mp4 важнее webm, затем высота, затем битрейт (по убыванию → reverse=True).
+    # mp4 > webm, затем высота, затем битрейт.
     return (_ext_score(item.ext, "mp4", "webm"), item.height, item.tbr)
 
 
 def _audio_sort_key(item: FormatItem) -> tuple[int, float]:
-    # Десктоп: m4a важнее webm, затем битрейт.
+    # m4a > webm, затем битрейт.
     return (_ext_score(item.ext, "m4a", "webm"), item.tbr)
 
 

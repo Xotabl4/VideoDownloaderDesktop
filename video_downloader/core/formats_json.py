@@ -23,7 +23,7 @@ class Parsed:
 
 
 def parse(raw: str) -> Parsed:
-    # Перед JSON бывают предупреждения — начинаем с первой фигурной скобки.
+    # Перед JSON бывают предупреждения.
     start = raw.find("{")
     body = raw if start < 0 else raw[start:]
     root = json.loads(body)

@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from . import i18n
 
-# Сайты, где скачивание запрещено (DRM).
+# DRM-сайты.
 _SITE_RULES = [
     ("kinopoisk.ru", "error_site_kinopoisk"),
     ("hd.kinopoisk.ru", "error_site_kinopoisk"),
@@ -21,7 +21,7 @@ _SITE_RULES = [
     ("spotify.com", "error_site_drm"),
 ]
 
-# Как падает yt-dlp, когда VK не отдал список видео.
+# Признаки сбоя списка VK.
 _VK_PLAYLIST_BREAKAGES = ("string indices must be integers", "'total'", "extract cursor data")
 
 
