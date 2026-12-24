@@ -1,5 +1,5 @@
-"""Форматы по ссылке: `yt-dlp -J`, разбор JSON, категоризация, ветки RuTube/VK/PornHub.
-Порт `FormatsRepository.kt` (без Android-контекста и WebView-харвестера)."""
+﻿"""Р¤РѕСЂРјР°С‚С‹ РїРѕ СЃСЃС‹Р»РєРµ: `yt-dlp -J`, СЂР°Р·Р±РѕСЂ JSON, РєР°С‚РµРіРѕСЂРёР·Р°С†РёСЏ, РІРµС‚РєРё RuTube/VK/PornHub.
+РџРѕСЂС‚ `FormatsRepository.kt` (Р±РµР· Android-РєРѕРЅС‚РµРєСЃС‚Р° Рё WebView-С…Р°СЂРІРµСЃС‚РµСЂР°)."""
 
 from __future__ import annotations
 
@@ -11,18 +11,19 @@ from pathlib import Path
 
 from ..core import download_errors, formats_json, formats_parser, i18n, ph_cookies, rutube_quality, vk_channel, vk_playlist
 from ..core.models import Formats
+from ..core.playlist_resolver import PlaylistEntry
 from . import tools
 
 RUTUBE_PLAYLIST_REGEX = re.compile(r"rutube\.ru/plst/(\d+)")
 
 _YTDLP_MISSING = {
-    "ru": "yt-dlp не установлен — установите его в настройках",
-    "en": "yt-dlp is not installed — install it in Settings",
+    "ru": "yt-dlp РЅРµ СѓСЃС‚Р°РЅРѕРІР»РµРЅ вЂ” СѓСЃС‚Р°РЅРѕРІРёС‚Рµ РµРіРѕ РІ РЅР°СЃС‚СЂРѕР№РєР°С…",
+    "en": "yt-dlp is not installed вЂ” install it in Settings",
 }
 
 
 class FetchError(Exception):
-    """Ошибка получения форматов с уже локализованным текстом."""
+    """РћС€РёР±РєР° РїРѕР»СѓС‡РµРЅРёСЏ С„РѕСЂРјР°С‚РѕРІ СЃ СѓР¶Рµ Р»РѕРєР°Р»РёР·РѕРІР°РЅРЅС‹Рј С‚РµРєСЃС‚РѕРј."""
 
     def __init__(self, message: str):
         super().__init__(message)
@@ -30,12 +31,12 @@ class FetchError(Exception):
 
 
 def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
-    # DRM — сразу объясняем.
+    # DRM вЂ” СЃСЂР°Р·Сѓ РѕР±СЉСЏСЃРЅСЏРµРј.
     unsupported = download_errors.unsupported_site(url, lang)
     if unsupported:
         raise FetchError(unsupported)
 
-    # PornHub: --impersonate (WebView не нужен).
+    # PornHub: --impersonate (WebView РЅРµ РЅСѓР¶РµРЅ).
     if ph_cookies.is_pornhub(url):
         try:
             parsed = _fetch_single(url, lang, cache_dir)
@@ -50,17 +51,17 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
             duration_seconds=parsed.duration_seconds,
         )
 
-    # Канал VK целиком не качаем.
+    # РљР°РЅР°Р» VK С†РµР»РёРєРѕРј РЅРµ РєР°С‡Р°РµРј.
     if vk_channel.matches(url):
         raise FetchError(i18n.tr("error_vk_channel", lang))
 
-    # RuTube: веб-API отдаёт 1440p/2160p, yt-dlp — только 1080p.
+    # RuTube: РІРµР±-API РѕС‚РґР°С‘С‚ 1440p/2160p, yt-dlp вЂ” С‚РѕР»СЊРєРѕ 1080p.
     if rutube_quality.matches(url):
         hq = _try_rutube(url)
         if hq is not None:
             return hq
 
-    # Основной путь: -J --flat-playlist.
+    # РћСЃРЅРѕРІРЅРѕР№ РїСѓС‚СЊ: -J --flat-playlist.
     args = ["-J", "--flat-playlist", "--playlist-end", "5", "--ignore-errors"]
     args += _network_args(url, cache_dir)
     args.append(url)
@@ -70,7 +71,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
     except tools.ToolMissing:
         raise FetchError(_YTDLP_MISSING.get(lang, _YTDLP_MISSING["ru"]))
 
-    # JSON приходит и при ненулевом коде — смотрим на содержимое.
+    # JSON РїСЂРёС…РѕРґРёС‚ Рё РїСЂРё РЅРµРЅСѓР»РµРІРѕРј РєРѕРґРµ вЂ” СЃРјРѕС‚СЂРёРј РЅР° СЃРѕРґРµСЂР¶РёРјРѕРµ.
     try:
         parsed = formats_json.parse(res.out)
     except Exception:
@@ -81,7 +82,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
     playlist_title = (rutube_meta.title if rutube_meta and rutube_meta.title else parsed.playlist_title)
     playlist_count = (rutube_meta.count if rutube_meta and rutube_meta.count > 0 else parsed.playlist_count)
 
-    # VK: название/счётчик из al_video.php.
+    # VK: РЅР°Р·РІР°РЅРёРµ/СЃС‡С‘С‚С‡РёРє РёР· al_video.php.
     if parsed.is_playlist and not playlist_title and vk_playlist.matches(url):
         info = vk_playlist.fetch(url)
         if isinstance(info, vk_playlist.Ok):
@@ -93,7 +94,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
         elif isinstance(info, vk_playlist.LoginRequired):
             raise FetchError(i18n.tr("error_vk_login", lang))
 
-    # Форматы плейлиста — у первого доступного ролика.
+    # Р¤РѕСЂРјР°С‚С‹ РїР»РµР№Р»РёСЃС‚Р° вЂ” Сѓ РїРµСЂРІРѕРіРѕ РґРѕСЃС‚СѓРїРЅРѕРіРѕ СЂРѕР»РёРєР°.
     raw_formats = parsed.formats
     thumbnail = parsed.thumbnail
     duration = parsed.duration_seconds
@@ -121,7 +122,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
         is_playlist=parsed.is_playlist,
     )
 
-    # RuTube-плейлист: качества первых серий через веб-API.
+    # RuTube-РїР»РµР№Р»РёСЃС‚: РєР°С‡РµСЃС‚РІР° РїРµСЂРІС‹С… СЃРµСЂРёР№ С‡РµСЂРµР· РІРµР±-API.
     if rutube_meta and rutube_meta.video_urls:
         sampled = [s for s in (_try_rutube(u) for u in rutube_meta.video_urls) if s is not None]
         hq_items: list = []
@@ -250,3 +251,35 @@ def _http_text(url: str) -> str | None:
             return resp.read().decode("utf-8")
     except Exception:
         return None
+
+def rutube_playlist_entries(url: str) -> list[PlaylistEntry]:
+    """Серии RuTube-плейлиста из API (корректные UTF-8 названия)."""
+    m = RUTUBE_PLAYLIST_REGEX.search(url)
+    if not m:
+        return []
+    pid = m.group(1)
+    entries: list[PlaylistEntry] = []
+    offset = 0
+    limit = 50
+    while True:
+        body = _http_text(f"https://rutube.ru/api/playlist/custom/{pid}/videos/?limit={limit}&offset={offset}")
+        if body is None:
+            break
+        try:
+            j = json.loads(body)
+        except Exception:
+            break
+        items = j.get("results") if isinstance(j, dict) else j
+        if not isinstance(items, list) or not items:
+            break
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            u = it.get("video_url")
+            t = it.get("title")
+            if isinstance(u, str) and u.startswith("http") and isinstance(t, str) and t.strip():
+                entries.append(PlaylistEntry(u, t.strip()))
+        if not j.get("has_next", False):
+            break
+        offset += len(items)
+    return entries

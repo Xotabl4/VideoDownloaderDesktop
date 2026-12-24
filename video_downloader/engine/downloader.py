@@ -15,6 +15,7 @@ from ..core import download_errors, i18n, ph_cookies, rutube_quality, vk_channel
 from ..core.playlist_progress import PlaylistItemProgress, PlaylistOutput, PlaylistProgress
 from ..core.playlist_resolver import ENTRY_TEMPLATE, parse_lines
 from . import tools
+from .formats_repo import rutube_playlist_entries
 from .history import History
 from .storage import SavedFile, Storage
 from .tasks import DownloadTask, Tasks
@@ -277,6 +278,10 @@ class DownloadManager:
     def _resolve(self, session: Session) -> list:
         if ph_cookies.is_pornhub(session.url) or vk_channel.matches(session.url):
             return []
+        # RuTube: серии из API (yt-dlp --flat-playlist ломает русские названия).
+        entries = rutube_playlist_entries(session.url)
+        if entries:
+            return entries
         args = ["--flat-playlist", "--ignore-errors", "--no-warnings", "--print", ENTRY_TEMPLATE]
         if tools.wanted_impersonate(session.url):
             args += ["--impersonate", "chrome"]
