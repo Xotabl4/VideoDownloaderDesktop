@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import Qt, QObject, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QObject, QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -92,11 +93,6 @@ class SettingsScreen(QWidget):
         lay.addWidget(content_widget)
         return card
 
-    def _label(self, text):
-        lbl = QLabel(text)
-        lbl.setObjectName("muted")
-        return lbl
-
     # -- секции ------------------------------------------------------------
     def _destination(self):
         w = QWidget()
@@ -142,12 +138,16 @@ class SettingsScreen(QWidget):
         lay.setSpacing(6)
         self.theme_hint = QLabel(self._t("settings_theme_hint"))
         lay.addWidget(self.theme_hint)
-        self.theme_combo = QComboBox()
-        for key in themes.PALETTES:
-            self.theme_combo.addItem(self._t("theme_" + key), key)
-        self.theme_combo.setCurrentIndex(list(themes.PALETTES).index(self.store.theme))
-        self.theme_combo.currentIndexChanged.connect(self._on_theme)
-        lay.addWidget(self.theme_combo)
+
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        self.theme_tiles: dict[str, QPushButton] = {}
+        for i, (key, th) in enumerate(themes.PALETTES.items()):
+            tile = self._palette_tile(key, th)
+            self.theme_tiles[key] = tile
+            grid.addWidget(tile, i // 2, i % 2)
+        lay.addLayout(grid)
+
         self.lang_label = QLabel(self._t("settings_language"))
         lay.addWidget(self.lang_label)
         self.lang_combo = QComboBox()
@@ -157,6 +157,33 @@ class SettingsScreen(QWidget):
         self.lang_combo.currentIndexChanged.connect(self._on_language)
         lay.addWidget(self.lang_combo)
         return w
+
+    def _palette_tile(self, key, th):
+        c = th.colors
+        btn = QPushButton()
+        btn.setCheckable(True)
+        btn.setChecked(key == self.store.theme)
+        btn.setIcon(self._swatch_icon(c.primary, c.background))
+        btn.setIconSize(QSize(22, 22))
+        btn.setText(self._t("theme_" + key) + "\n" + self._t("theme_" + key + "_desc"))
+        btn.setStyleSheet(
+            f"QPushButton {{ text-align: left; padding: 8px; border-radius: 10px;"
+            f" background-color: {c.surface}; border: 2px solid {c.outline}; color: {c.text_primary}; }}"
+            f"QPushButton:checked {{ border-color: {c.primary}; }}"
+        )
+        btn.clicked.connect(lambda _c, k=key: self._on_theme_key(k))
+        return btn
+
+    def _swatch_icon(self, primary: str, background: str) -> QIcon:
+        pm = QPixmap(28, 28)
+        pm.fill(QColor(background))
+        painter = QPainter(pm)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setBrush(QColor(primary))
+        painter.setPen(Qt.NoPen)
+        painter.drawEllipse(4, 4, 20, 20)
+        painter.end()
+        return QIcon(pm)
 
     def _tools(self):
         w = QWidget()
@@ -231,11 +258,12 @@ class SettingsScreen(QWidget):
             self.store.set_parallel_downloads(opt)
             self.parallel_label.setText(self._t("settings_parallel_value", opt))
 
-    def _on_theme(self, index):
-        key = self.theme_combo.itemData(index)
+    def _on_theme_key(self, key):
         if key:
             self.store.set_theme(key)
             theme_mod.apply(QApplication.instance(), themes.theme_from(key))
+            for k, tile in self.theme_tiles.items():
+                tile.setChecked(k == key)
 
     def _on_language(self, index):
         lang = self.lang_combo.itemData(index)
@@ -310,8 +338,8 @@ class SettingsScreen(QWidget):
         self.parallel_hint.setText(self._t("settings_parallel_hint"))
         self.appearance_header.setText(self._t("settings_appearance"))
         self.theme_hint.setText(self._t("settings_theme_hint"))
+        self._reload_theme_tiles()
         self.lang_label.setText(self._t("settings_language"))
-        self._reload_theme_combo()
         self._reload_lang_combo()
         self.tools_header.setText(self._t("settings_tools"))
         self.install_btn.setText(_INSTALL_TOOLS.get(self.lang, _INSTALL_TOOLS["ru"]))
@@ -323,15 +351,11 @@ class SettingsScreen(QWidget):
         self.update_open_btn.setText(self._t("about_update_open"))
         self._refresh_versions()
 
-    def _reload_theme_combo(self):
-        cur = self.theme_combo.currentData()
-        self.theme_combo.blockSignals(True)
-        self.theme_combo.clear()
-        for key in themes.PALETTES:
-            self.theme_combo.addItem(self._t("theme_" + key), key)
-        idx = self.theme_combo.findData(cur)
-        self.theme_combo.setCurrentIndex(idx if idx >= 0 else 0)
-        self.theme_combo.blockSignals(False)
+    def _reload_theme_tiles(self):
+        for key, th in themes.PALETTES.items():
+            tile = self.theme_tiles.get(key)
+            if tile:
+                tile.setText(self._t("theme_" + key) + "\n" + self._t("theme_" + key + "_desc"))
 
     def _reload_lang_combo(self):
         cur = self.lang_combo.currentData()

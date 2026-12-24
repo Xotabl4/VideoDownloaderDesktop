@@ -1,4 +1,4 @@
-"""Применение палитр через QSS. Порт `Theme.kt` + `Palette.kt` (на Qt)."""
+﻿"""Применение палитр через QSS. Порт `Theme.kt` + `Palette.kt` (на Qt)."""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ def _qss(theme: themes.AppTheme) -> str:
     on_primary = "#FFFFFF"
     return f"""
 QWidget {{
-    background-color: {c.background};
     color: {c.text_primary};
     font-family: 'Segoe UI', 'Inter', sans-serif;
     font-size: 13px;
 }}
 QMainWindow, QDialog {{ background-color: {c.background}; }}
+QLabel {{ background: transparent; }}
 QFrame#sidebar {{
     background-color: {c.surface};
     border-right: 1px solid {c.outline};

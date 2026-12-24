@@ -232,8 +232,24 @@ class DownloadManager:
 
     def _kill(self, session: Session) -> None:
         session.cancel_requested = True
-        if session.process and session.process.poll() is None:
-            session.process.kill()
+        proc = session.process
+        if proc is None or proc.poll() is not None:
+            return
+        try:
+            if _WINDOWS:
+                # taskkill /T — убить дерево процессов (yt-dlp + ffmpeg).
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                    capture_output=True,
+                    creationflags=0x08000000,
+                )
+            else:
+                proc.kill()
+        except OSError:
+            try:
+                proc.kill()
+            except OSError:
+                pass
 
     def _notify(self, task_id: str, state) -> None:
         with self._lock:
