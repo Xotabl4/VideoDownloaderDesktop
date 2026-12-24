@@ -25,7 +25,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VideoDownloader-windows
-          path: dist/VideoDownloader/
+          path: dist/VideoDownloader.exe
       - name: Build AppImage (Linux)
         if: runner.os == 'Linux'
         run: bash packaging/appimage.sh

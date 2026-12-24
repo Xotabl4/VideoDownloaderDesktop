@@ -1,4 +1,4 @@
-﻿"""Сборка исполняемого файла через PyInstaller (Windows/Linux)."""
+﻿"""Сборка portable exe (onefile) через PyInstaller."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ def main() -> int:
     args = [
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean",
-        "--windowed", "--name", "VideoDownloader",
+        "--onefile", "--windowed", "--name", "VideoDownloader",
         "--paths", str(ROOT),
         str(ROOT / "run.py"),
     ]
