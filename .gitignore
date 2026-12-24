@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Сборка
+build/
+dist/
+*.spec.bak
+
+# Бинарники инструментов (скачиваются на месте, не в репозиторий)
+bin/
+ffmpeg*
+yt-dlp*
+
+# Локальные данные
+*.json.tmp
