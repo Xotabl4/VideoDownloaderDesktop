@@ -1,8 +1,7 @@
-"""Главное окно: боковая навигация и три экрана."""
+﻿"""Главное окно: боковая навигация и три экрана."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -21,7 +20,7 @@ from .settings_screen import SettingsScreen
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store):
+    def __init__(self, store, storage, tasks, history, manager, events):
         super().__init__()
         self.store = store
         self.lang = store.language
@@ -37,9 +36,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self._sidebar())
 
         self.stack = QStackedWidget()
-        self.link_screen = LinkScreen(self.store)
-        self.library_screen = LibraryScreen(self.store)
-        self.settings_screen = SettingsScreen(self.store)
+        self.link_screen = LinkScreen(store, manager, events)
+        self.library_screen = LibraryScreen(store, storage, tasks, history, manager, events)
+        self.settings_screen = SettingsScreen(store)
         self.stack.addWidget(self.link_screen)
         self.stack.addWidget(self.library_screen)
         self.stack.addWidget(self.settings_screen)

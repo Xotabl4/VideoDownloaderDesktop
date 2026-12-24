@@ -1,4 +1,4 @@
-"""Экран «Главная»: ссылка → категории → контейнеры → качество → конверсия. Фаза 2 (без скачивания)."""
+﻿"""Экран «Главная»: ссылка → категории → контейнеры → качество → конверсия → скачивание."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QProgressBar,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -20,19 +21,12 @@ from PySide6.QtWidgets import (
 from ..core import format_picker, formats_parser, i18n
 from ..core.models import FormatItem
 from ..engine import formats_repo
+from ..engine.downloader import CanceledState, CompletedState, FailedState, RunningState
 
 _CATEGORIES = ("video_audio", "video_only", "audio_only")
-_CATEGORY_LIST = {
-    "video_audio": "video_audio",
-    "video_only": "video_only",
-    "audio_only": "audio_only",
-}
+_CATEGORY_LIST = {"video_audio": "video_audio", "video_only": "video_only", "audio_only": "audio_only"}
 _VIDEO_CONVERSIONS = ["Оригинал", "mp4", "mkv", "webm", "avi"]
 _AUDIO_CONVERSIONS = ["Оригинал", "mp3", "m4a", "wav", "flac"]
-_DOWNLOAD_TODO = {
-    "ru": "Скачивание появится в Фазе 3",
-    "en": "Downloading arrives in Phase 3",
-}
 
 
 class _Signals(QObject):
@@ -41,16 +35,20 @@ class _Signals(QObject):
 
 
 class LinkScreen(QWidget):
-    def __init__(self, store):
+    def __init__(self, store, manager, events):
         super().__init__()
         self.store = store
+        self.manager = manager
+        self.events = events
         self.lang = store.language
         self.formats = None
         self.category = "video_audio"
         self.container = None
         self.conversion = "Оригинал"
         self.selected: FormatItem | None = None
+        self.active_task: str | None = None
         self._build()
+        events.changed.connect(self._on_download_changed)
 
     def _t(self, key, *args):
         return i18n.tr(key, self.lang, *args)
@@ -60,7 +58,6 @@ class LinkScreen(QWidget):
         v.setContentsMargins(20, 20, 20, 20)
         v.setSpacing(10)
 
-        # Строка ввода ссылки
         row = QHBoxLayout()
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText(self._t("link_hint"))
@@ -81,7 +78,6 @@ class LinkScreen(QWidget):
         self.title_label.setWordWrap(True)
         v.addWidget(self.title_label)
 
-        # Категории
         cat_row = QHBoxLayout()
         self.cat_buttons: dict[str, QPushButton] = {}
         for key in _CATEGORIES:
@@ -93,17 +89,14 @@ class LinkScreen(QWidget):
         self.cat_buttons["video_audio"].setChecked(True)
         v.addLayout(cat_row)
 
-        # Контейнер
         self.container_combo = QComboBox()
         self.container_combo.currentIndexChanged.connect(self._on_container)
         v.addWidget(self.container_combo)
 
-        # Список форматов
         self.format_list = QListWidget()
         self.format_list.itemClicked.connect(self._on_format_clicked)
         v.addWidget(self.format_list, 1)
 
-        # Конверсия
         conv_row = QHBoxLayout()
         conv_row.addWidget(QLabel(self._t("convert_to", self.conversion)))
         self.conversion_combo = QComboBox()
@@ -121,7 +114,22 @@ class LinkScreen(QWidget):
         self.download_btn.clicked.connect(self._on_download)
         v.addWidget(self.download_btn)
 
-    # --- загрузка форматов ------------------------------------------------
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.hide()
+        v.addWidget(self.progress_bar)
+
+        self.progress_line = QLabel("")
+        self.progress_line.setObjectName("muted")
+        self.progress_line.setWordWrap(True)
+        self.progress_line.hide()
+        v.addWidget(self.progress_line)
+
+        self.cancel_btn = QPushButton(self._t("download_cancel"))
+        self.cancel_btn.clicked.connect(self._on_cancel)
+        self.cancel_btn.hide()
+        v.addWidget(self.cancel_btn)
+
     def _start_fetch(self):
         url = self.url_edit.text().strip()
         if not url:
@@ -152,12 +160,11 @@ class LinkScreen(QWidget):
         self.selected = None
         self.title_label.setText(fmt.title)
         if fmt.is_playlist:
-            hint = (
+            self.status.setText(
                 self._t("format_playlist_hint", fmt.playlist_count)
                 if fmt.playlist_count > 0
                 else self._t("format_playlist_hint_unknown")
             )
-            self.status.setText(hint)
         else:
             self.status.setText("")
         self._refresh()
@@ -167,7 +174,6 @@ class LinkScreen(QWidget):
         self.status.setText(f"{self._t('link_error_prefix')}: {msg}")
         self.status.setObjectName("error")
 
-    # --- выбор -------------------------------------------------------------
     def _on_category(self, key):
         self.category = key
         self.conversion = "Оригинал"
@@ -190,9 +196,56 @@ class LinkScreen(QWidget):
         self._update_size()
 
     def _on_download(self):
-        self.status.setText(_DOWNLOAD_TODO.get(self.lang, _DOWNLOAD_TODO["ru"]))
+        if not self.selected:
+            return
+        url = self.url_edit.text().strip()
+        if not url:
+            return
+        f = self.formats
+        conv = self.conversion if self.conversion != "Оригинал" else None
+        self.active_task = self.manager.start(
+            url,
+            self.selected.download_id,
+            conv,
+            title=f.title if f else "",
+            thumbnail=f.thumbnail if f else "",
+            duration_seconds=f.duration_seconds if f else 0,
+            is_playlist=f.is_playlist if f else False,
+            playlist_title=f.playlist_title if f else "",
+            playlist_count=f.playlist_count if f else 0,
+        )
+        self.progress_bar.setValue(0)
+        self.progress_bar.show()
+        self.progress_line.show()
+        self.cancel_btn.show()
+        self.download_btn.setEnabled(False)
 
-    # --- отображение -------------------------------------------------------
+    def _on_cancel(self):
+        if self.active_task:
+            self.manager.cancel(self.active_task)
+
+    def _on_download_changed(self, task_id, state):
+        if task_id != self.active_task:
+            return
+        if isinstance(state, RunningState):
+            self.progress_bar.setValue(int(state.percent * 100))
+            self.progress_line.setText(state.line[:80])
+        elif isinstance(state, CompletedState):
+            self.progress_bar.setValue(100)
+            self.progress_line.setText(self._t("download_saved_to", state.file_path))
+            self._finish_download()
+        elif isinstance(state, FailedState):
+            self.progress_line.setText(self._t("download_failed", state.message))
+            self._finish_download()
+        elif isinstance(state, CanceledState):
+            self.progress_line.setText(self._t("download_canceled"))
+            self._finish_download()
+
+    def _finish_download(self):
+        self.progress_bar.hide()
+        self.cancel_btn.hide()
+        self.download_btn.setEnabled(self.selected is not None)
+
     def _full_items(self):
         if not self.formats:
             return []
@@ -205,7 +258,6 @@ class LinkScreen(QWidget):
         if not self.formats:
             return
 
-        # Контейнеры для текущей категории (полный список, без фильтра).
         self.container_combo.blockSignals(True)
         self.container_combo.clear()
         self.container_combo.addItem(self._t("format_container_all"), None)
@@ -213,7 +265,6 @@ class LinkScreen(QWidget):
             self.container_combo.addItem(cont, cont)
         self.container_combo.blockSignals(False)
 
-        # Конверсия.
         opts = _AUDIO_CONVERSIONS if self.category == "audio_only" else _VIDEO_CONVERSIONS
         self.conversion_combo.blockSignals(True)
         self.conversion_combo.clear()
@@ -221,7 +272,6 @@ class LinkScreen(QWidget):
         self.conversion_combo.setCurrentText(self.conversion)
         self.conversion_combo.blockSignals(False)
 
-        # Список форматов.
         self.format_list.clear()
         for it in self._visible_items():
             text = format_picker.quality_title(it)
