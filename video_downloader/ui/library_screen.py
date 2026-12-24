@@ -249,6 +249,16 @@ class LibraryScreen(QWidget):
         return box.exec() == QMessageBox.Yes
 
 
+    def retranslate(self, lang):
+        self.lang = lang
+        self.title.setText(self._t("library_title"))
+        self.check_btn.setText(self._t("library_check_files"))
+        self.clear_btn.setText(self._t("history_clear"))
+        for key, b in self.tab_buttons.items():
+            b.setText(self._t(dict(_TABS)[key]))
+        self._refresh()
+
+
 class _SeriesDialog(QDialog):
     """Живой список серий плейлиста с прогрессом."""
 

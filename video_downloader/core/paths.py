@@ -1,4 +1,4 @@
-"""Пути приложения (данные, кэш, конфиг, бинарники)."""
+﻿"""Пути приложения (данные, кэш, конфиг, бинарники)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,14 @@ def bin_dir() -> Path:
 
 
 def downloads_dir() -> Path:
-    """Папка загрузок по умолчанию."""
-    if _is_windows():
-        return Path.home() / "Downloads"
+    """Системная папка «Загрузки»."""
     return Path.home() / "Downloads"
+
+
+def portable_downloads_dir() -> Path:
+    """Папка рядом с программой (portable): по умолчанию для сохранения."""
+    if getattr(sys, "frozen", False):
+        root = Path(sys.executable).parent
+    else:
+        root = Path(__file__).resolve().parent.parent.parent
+    return root / "Downloads"

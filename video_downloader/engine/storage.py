@@ -1,4 +1,4 @@
-"""Хранение и публикация файлов загрузки. Порт `DownloadStorage.kt` (без SAF/MediaStore)."""
+﻿"""РҐСЂР°РЅРµРЅРёРµ Рё РїСѓР±Р»РёРєР°С†РёСЏ С„Р°Р№Р»РѕРІ Р·Р°РіСЂСѓР·РєРё. РџРѕСЂС‚ `DownloadStorage.kt` (Р±РµР· SAF/MediaStore)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ class SavedFile:
 
 class Storage:
     def __init__(self, destination: str = ""):
-        self.destination = destination  # "" = папка «Загрузки» по умолчанию
+        self.destination = destination  # "" = РїР°РїРєР° В«Р—Р°РіСЂСѓР·РєРёВ» РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ
 
     def temp_dir(self, task_id: str) -> Path:
         d = paths.cache_dir() / "downloads" / task_id
@@ -36,7 +36,7 @@ class Storage:
         shutil.rmtree(paths.cache_dir() / "downloads" / task_id, ignore_errors=True)
 
     def dest_dir(self) -> Path:
-        return Path(self.destination) if self.destination else paths.downloads_dir()
+        return Path(self.destination) if self.destination else paths.portable_downloads_dir()
 
     def publish(self, source: Path, subdir: str | None = None) -> SavedFile:
         name = self.sanitize(source.name)

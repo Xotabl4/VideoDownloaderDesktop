@@ -98,7 +98,8 @@ class LinkScreen(QWidget):
         v.addWidget(self.format_list, 1)
 
         conv_row = QHBoxLayout()
-        conv_row.addWidget(QLabel(self._t("convert_to", self.conversion)))
+        self.conv_label = QLabel(self._t("convert_to", self.conversion))
+        conv_row.addWidget(self.conv_label)
         self.conversion_combo = QComboBox()
         self.conversion_combo.currentIndexChanged.connect(self._on_conversion)
         conv_row.addWidget(self.conversion_combo, 1)
@@ -288,3 +289,13 @@ class LinkScreen(QWidget):
             self.size_label.setText(self._t("format_expected_size", formats_parser.size_label(self.selected.raw_filesize)))
         else:
             self.size_label.setText("")
+
+    def retranslate(self, lang):
+        self.lang = lang
+        self.url_edit.setPlaceholderText(self._t("link_hint"))
+        self.fetch_btn.setText(self._t("link_fetch"))
+        for key, b in self.cat_buttons.items():
+            b.setText(self._t("format_" + key))
+        self.conv_label.setText(self._t("convert_to", self.conversion))
+        self.download_btn.setText(self._t("download_start"))
+        self.cancel_btn.setText(self._t("download_cancel"))

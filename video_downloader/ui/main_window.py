@@ -38,7 +38,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.link_screen = LinkScreen(store, manager, events)
         self.library_screen = LibraryScreen(store, storage, tasks, history, manager, events)
-        self.settings_screen = SettingsScreen(store)
+        self.settings_screen = SettingsScreen(store, storage, manager, events)
         self.stack.addWidget(self.link_screen)
         self.stack.addWidget(self.library_screen)
         self.stack.addWidget(self.settings_screen)
@@ -48,6 +48,8 @@ class MainWindow(QMainWindow):
         self.btn_library.clicked.connect(lambda: self._select(1))
         self.btn_settings.clicked.connect(lambda: self._select(2))
         self._select(0)
+
+        events.language_changed.connect(self._retranslate)
 
     def _t(self, key, *args):
         return i18n.tr(key, self.lang, *args)
@@ -60,9 +62,9 @@ class MainWindow(QMainWindow):
         box.setContentsMargins(14, 18, 14, 18)
         box.setSpacing(6)
 
-        title = QLabel("Video Downloader")
-        title.setObjectName("title")
-        box.addWidget(title)
+        self.title = QLabel("Video Downloader")
+        self.title.setObjectName("title")
+        box.addWidget(self.title)
         box.addSpacing(14)
 
         self.btn_home = QPushButton(self._t("nav_home"))
@@ -79,3 +81,12 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(index)
         for i, b in enumerate((self.btn_home, self.btn_library, self.btn_settings)):
             b.setChecked(i == index)
+
+    def _retranslate(self, lang: str):
+        self.lang = lang
+        self.btn_home.setText(self._t("nav_home"))
+        self.btn_library.setText(self._t("nav_library"))
+        self.btn_settings.setText(self._t("nav_settings"))
+        self.link_screen.retranslate(lang)
+        self.library_screen.retranslate(lang)
+        self.settings_screen.retranslate(lang)
