@@ -1,4 +1,4 @@
-﻿"""Сборка portable exe (onefile) через PyInstaller."""
+﻿"""Сборка через PyInstaller (Windows: onefile; Linux: onedir для AppImage)."""
 
 from __future__ import annotations
 
@@ -14,12 +14,13 @@ def main() -> int:
     args = [
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean",
-        "--onefile", "--windowed", "--name", "VideoDownloader",
-        "--icon", str(ROOT / "icon.ico"),
+        "--windowed", "--name", "VideoDownloader",
         "--add-data", f"{ROOT / 'icon.png'}{os.pathsep}.",
         "--paths", str(ROOT),
-        str(ROOT / "run.py"),
     ]
+    if sys.platform == "win32":
+        args += ["--onefile", "--icon", str(ROOT / "icon.ico")]
+    args.append(str(ROOT / "run.py"))
     print(" ".join(args))
     return subprocess.run(args, cwd=str(ROOT)).returncode
 

@@ -16,6 +16,8 @@ rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin"
 cp -r "$DIST"/* "$APPDIR/usr/bin/"
 
+cp "$ROOT/icon.png" "$APPDIR/VideoDownloader.png"
+
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "$0")")"
@@ -28,6 +30,7 @@ cat > "$APPDIR/VideoDownloader.desktop" <<'EOF'
 [Desktop Entry]
 Name=Video Downloader
 Exec=VideoDownloader
+Icon=VideoDownloader
 Type=Application
 Categories=AudioVideo;
 EOF
