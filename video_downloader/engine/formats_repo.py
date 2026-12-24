@@ -30,12 +30,13 @@ class FetchError(Exception):
 
 
 def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
-    # DRM — сразу объясняем.
+    # Сайты с DRM не пробуем, сразу объясняем причину.
     unsupported = download_errors.unsupported_site(url, lang)
     if unsupported:
         raise FetchError(unsupported)
 
-    # PornHub: --impersonate (WebView не нужен).
+    # PornHub: через impersonation yt-dlp проходит антибот и отдаёт список качеств.
+    # На десктопе WebView-харвестер не нужен (curl_cffi уже в standalone-бинаре).
     if ph_cookies.is_pornhub(url):
         try:
             parsed = _fetch_single(url, lang, cache_dir)
@@ -60,7 +61,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
         if hq is not None:
             return hq
 
-    # Основной путь: -J --flat-playlist.
+    # Основной путь: -J с плоским плейлистом (не разворачиваем каждый ролик).
     args = ["-J", "--flat-playlist", "--playlist-end", "5", "--ignore-errors"]
     args += _network_args(url, cache_dir)
     args.append(url)
@@ -70,7 +71,8 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
     except tools.ToolMissing:
         raise FetchError(_YTDLP_MISSING.get(lang, _YTDLP_MISSING["ru"]))
 
-    # JSON приходит и при ненулевом коде — смотрим на содержимое.
+    # Ненулевой код возврата может быть из-за приватных/удалённых роликов,
+    # но JSON всё равно приходит — смотрим на содержимое.
     try:
         parsed = formats_json.parse(res.out)
     except Exception:
@@ -81,7 +83,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
     playlist_title = (rutube_meta.title if rutube_meta and rutube_meta.title else parsed.playlist_title)
     playlist_count = (rutube_meta.count if rutube_meta and rutube_meta.count > 0 else parsed.playlist_count)
 
-    # VK: название/счётчик из al_video.php.
+    # VK не отдаёт ни названия, ни количества видео — берём из al_video.php.
     if parsed.is_playlist and not playlist_title and vk_playlist.matches(url):
         info = vk_playlist.fetch(url)
         if isinstance(info, vk_playlist.Ok):
@@ -93,7 +95,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
         elif isinstance(info, vk_playlist.LoginRequired):
             raise FetchError(i18n.tr("error_vk_login", lang))
 
-    # Форматы плейлиста — у первого доступного ролика.
+    # У плейлиста форматы берём у первого доступного ролика.
     raw_formats = parsed.formats
     thumbnail = parsed.thumbnail
     duration = parsed.duration_seconds
@@ -121,7 +123,7 @@ def fetch(url: str, lang: str = "ru", cache_dir: Path | None = None) -> Formats:
         is_playlist=parsed.is_playlist,
     )
 
-    # RuTube-плейлист: качества первых серий через веб-API.
+    # RuTube-плейлист: качества первых серий через веб-API (yt-dlp видит только 1080p).
     if rutube_meta and rutube_meta.video_urls:
         sampled = [s for s in (_try_rutube(u) for u in rutube_meta.video_urls) if s is not None]
         hq_items: list = []
